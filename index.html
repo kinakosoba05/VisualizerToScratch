@@ -253,7 +253,7 @@ window.onload = function() {
                             now.getMinutes().toString().padStart(2, '0') + 
                             now.getSeconds().toString().padStart(2, '0');
             
-            const uniqueFileName = `${baseFileName}_VisualizerToScratch_${targetFPS}fps_${targetMax}_${finalChCount}ch_${year}${month}${date}_${timeStr}.txt`;
+            const uniqueFileName = `${baseFileName} from VisualizerToScratch ${targetFPS}fps max${targetMax} ${finalChCount}ch ${year}-${month}-${date} ${hours}.${minutes}.${seconds}.txt`;
 
             const blob = new Blob([finalResultText], { type: 'text/plain' });
             const link = document.createElement('a');
