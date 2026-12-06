@@ -20,21 +20,21 @@
 
 <div class="box">
     <h2>VisualizerToScratch</h2>
-    <p>パラメータを設定し、音楽ファイルを選択して「開始」を押してください。</p>
+    <p>パラメータを設定し、音声ファイルを選択して「開始」を押してください。</p>
     
     <div class="setting-group">
-        <strong>解析パラメータ設定</strong>
+        <strong>パラメータ設定</strong>
         <div class="setting-item">
-            <label>出力フレームレート (FPS):</label>
+            <label>プロジェクトのフレームレート (FPS）:</label>
             <input type="number" id="paramFPS" value="30" step="1" min="1" max="250">
         </div>
         <div class="setting-item">
-            <label>開始周波数 (Hz):</label>
-            <input type="number" id="paramMinHz" value="10" step="1" min="1">
+            <label>最小周波数 (Hz):</label>
+            <input type="number" id="paramMinHz" value="20" step="1" min="1">
         </div>
         <div class="setting-item">
-            <label>終了周波数 (Hz):</label>
-            <input type="number" id="paramMaxHz" value="6000" step="100" min="1000">
+            <label>最大周波数 (Hz):</label>
+            <input type="number" id="paramMaxHz" value="10000" step="100" min="10">
         </div>
         <div class="setting-item">
             <label>音の分割数 (個):</label>
@@ -42,7 +42,7 @@
         </div>
         <div class="setting-item">
             <label>出力の最大値:</label>
-            <input type="number" id="paramTargetMax" value="145" step="1" min="1">
+            <input type="number" id="paramTargetMax" value="100" step="1" min="1">
         </div>
     </div>
 
@@ -111,24 +111,24 @@ window.onload = function() {
 
         startBtn.disabled = true;
         statusDiv.style.color = "#ff6600";
-        statusDiv.innerText = "1/3: ファイルデータを読み込み中...";
+        statusDiv.innerText = "1/3: ファイルデータを読み込み中。。。";
 
         try {
             const loadedArrayBuffer = await file.arrayBuffer();
             const baseFileName = file.name.includes('.') ? file.name.split('.').slice(0, -1).join('.') : file.name;
 
-            statusDiv.innerText = "2/3: 曲全体の波形をスキャン中...";
+            statusDiv.innerText = "2/3: 曲全体の波形をスキャン中。。。（？）";
 
             const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
             const audioBuffer = await audioCtx.decodeAudioData(loadedArrayBuffer.slice(0)); 
             
-            statusDiv.innerText = "3/3: 指定周波数でガチのFFT分解中...";
+            statusDiv.innerText = "3/3: 指定周波数でガチのFFT分解中。。。（？）";
 
             const targetFPS = parseInt(paramFPS.value) || 30;
-            const minHz = parseFloat(paramMinHz.value) || 10;
-            const maxHz = parseFloat(paramMaxHz.value) || 6000;
+            const minHz = parseFloat(paramMinHz.value) || 20;
+            const maxHz = parseFloat(paramMaxHz.value) || 10000;
             const bandCount = parseInt(paramBands.value) || 256;
-            const targetMax = parseInt(paramTargetMax.value) || 145;
+            const targetMax = parseInt(paramTargetMax.value) || 100;
 
             const sampleRate = audioBuffer.sampleRate;
             const fpsSamples = sampleRate / targetFPS;
@@ -253,7 +253,7 @@ window.onload = function() {
                             now.getMinutes().toString().padStart(2, '0') + 
                             now.getSeconds().toString().padStart(2, '0');
             
-            const uniqueFileName = `${baseFileName}_RealFFT_${targetFPS}fps_Max${targetMax}_${finalChCount}ch_${year}${month}${date}_${timeStr}.txt`;
+            const uniqueFileName = `${baseFileName}_VisualizerToScratch_${targetFPS}fps_${targetMax}_${finalChCount}ch_${year}${month}${date}_${timeStr}.txt`;
 
             const blob = new Blob([finalResultText], { type: 'text/plain' });
             const link = document.createElement('a');
@@ -264,7 +264,7 @@ window.onload = function() {
             document.body.removeChild(link);
             
             statusDiv.style.color = "#27ae60";
-            statusDiv.innerText = `変換完了、リストにエクスポートしてね。[ ${finalChCount} 分割 ] 合計 ${output.length} 行で保存しました！`;
+            statusDiv.innerText = `変換完了、リストにエクスポートしてね。[ ${finalChCount} ch ] 合計 ${output.length} 行で保存しました。`;
         } catch (err) {
             console.error(err);
             statusDiv.style.color = "#c0392b";
