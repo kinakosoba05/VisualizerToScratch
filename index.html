@@ -19,11 +19,11 @@
 <body>
 
 <div class="box">
-    <h2>🎛️ Scratch用 フーリエ変換プロツール (V4.3.1 行数統一版)</h2>
+    <h2>VisualizerToScratch</h2>
     <p>パラメータを設定し、音楽ファイルを選択して「開始」を押してください。</p>
     
     <div class="setting-group">
-        <strong>⚙️ 解析パラメータ設定</strong>
+        <strong>解析パラメータ設定</strong>
         <div class="setting-item">
             <label>出力フレームレート (FPS):</label>
             <input type="number" id="paramFPS" value="30" step="1" min="1" max="250">
@@ -37,23 +37,23 @@
             <input type="number" id="paramMaxHz" value="6000" step="100" min="1000">
         </div>
         <div class="setting-item">
-            <label>バンド分割数 (個):</label>
+            <label>音の分割数 (個):</label>
             <input type="number" id="paramBands" value="256" step="1" min="1">
         </div>
         <div class="setting-item">
-            <label>Scratchでの目標の最大高さ:</label>
+            <label>出力の最大値:</label>
             <input type="number" id="paramTargetMax" value="145" step="1" min="1">
         </div>
     </div>
 
     <input type="file" id="audioFile" accept="audio/*"><br>
     
-    <button id="startBtn" class="btn-start">大量フーリエ変換を開始</button>
+    <button id="startBtn" class="btn-start">開始</button>
     
-    <div id="status" style="color: #333;">ファイルを選択してボタンを押してください</div>
+    <div id="status" style="color: #333;">ファイルを選択して「開始」を押してください</div>
     
     <div class="info">
-        ★行数統一アップデート：Volumeツールとフレーム数の計算処理を厳密に統一し、書き出しデータの総行数が完全に一致するように修正しました。
+        Geminiに作らせました。
     </div>
 </div>
 
@@ -105,24 +105,24 @@ window.onload = function() {
         
         if (!file) {
             statusDiv.style.color = "#c0392b";
-            statusDiv.innerText = "⚠️ エラー：先に「ファイルを選択」から音楽ファイルを選んでください！";
+            statusDiv.innerText = "「ファイルを選択」から音楽ファイルを選んでください！！！！！！！！！！";
             return;
         }
 
         startBtn.disabled = true;
         statusDiv.style.color = "#ff6600";
-        statusDiv.innerText = "⏳ 1/3: ファイルデータを読み込み中...";
+        statusDiv.innerText = "1/3: ファイルデータを読み込み中...";
 
         try {
             const loadedArrayBuffer = await file.arrayBuffer();
             const baseFileName = file.name.includes('.') ? file.name.split('.').slice(0, -1).join('.') : file.name;
 
-            statusDiv.innerText = "🔍 2/3: 曲全体の波形をスキャン中...";
+            statusDiv.innerText = "2/3: 曲全体の波形をスキャン中...";
 
             const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
             const audioBuffer = await audioCtx.decodeAudioData(loadedArrayBuffer.slice(0)); 
             
-            statusDiv.innerText = "⏳ 3/3: 指定周波数でガチのFFT分解中...";
+            statusDiv.innerText = "3/3: 指定周波数でガチのFFT分解中...";
 
             const targetFPS = parseInt(paramFPS.value) || 30;
             const minHz = parseFloat(paramMinHz.value) || 10;
@@ -264,11 +264,11 @@ window.onload = function() {
             document.body.removeChild(link);
             
             statusDiv.style.color = "#27ae60";
-            statusDiv.innerText = `✅ 変換完了！[ ${finalChCount} 分割 ] 合計 ${output.length} 行で保存しました！`;
+            statusDiv.innerText = `変換完了、リストにエクスポートしてね。[ ${finalChCount} 分割 ] 合計 ${output.length} 行で保存しました！`;
         } catch (err) {
             console.error(err);
             statusDiv.style.color = "#c0392b";
-            statusDiv.innerText = "❌ エラー：音声データの解析に失敗しました。";
+            statusDiv.innerText = "音声データの解析に失敗しました。。。";
         } finally {
             startBtn.disabled = false;
         }
