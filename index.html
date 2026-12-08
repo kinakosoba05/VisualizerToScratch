@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <title>VisualizerToScratch</title>
+  <title>VisualizerToScratch 対策①</title>
   <style>
     body {
       font-family: sans-serif;
@@ -26,28 +26,6 @@
       border-radius: 8px;
       margin: 15px 0;
       border: 1px solid #ddd;
-    }
-    .mode-options {
-      display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-top: 10px;
-    }
-    .mode-options label {
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      background: #fff;
-      padding: 6px 12px;
-      border-radius: 5px;
-      border: 1px solid #ccc;
-      font-size: 14px;
-    }
-    .mode-options label:hover {
-      background: #eef5fc;
-      border-color: #2980b9;
     }
     .setting-item {
       margin: 10px 0;
@@ -100,17 +78,6 @@
   <div class="box">
     <h2>VisualizerToScratch</h2>
     <p>パラメータを設定し、音声ファイルを選択して「開始」を押してください。</p>
-
-    <div class="setting-group">
-      <strong>高音・微小音対策モード</strong>
-      <div class="mode-options">
-        <label><input type="radio" name="measureMode" value="none" checked> 対策なし</label>
-        <label><input type="radio" name="measureMode" value="m1"> 対策① (ピーク値)</label>
-        <label><input type="radio" name="measureMode" value="m2"> 対策② (高音ブースト)</label>
-        <label><input type="radio" name="measureMode" value="m3"> 対策③ (感度カーブ)</label>
-      </div>
-    </div>
-
     <div class="setting-group">
       <strong>パラメータ設定</strong>
       <div class="setting-item">
@@ -133,16 +100,7 @@
         <label>出力の最大値:</label>
         <input type="number" id="paramTargetMax" value="100" step="1" min="1">
       </div>
-      <div class="setting-item" id="rowHighBoost" style="display: none;">
-        <label>高音域のブースト倍率 (倍):</label>
-        <input type="number" id="paramHighBoost" value="3.0" step="0.1" min="0.1">
-      </div>
-      <div class="setting-item" id="rowLogStrength" style="display: none;">
-        <label>対数カーブ係数 (感度):</label>
-        <input type="number" id="paramLogStrength" value="20" step="1" min="0.1">
-      </div>
     </div>
-
     <input type="file" id="audioFile" accept="audio/*"><br>
     <button id="startBtn" class="btn-start">開始</button>
     <div id="status" style="color: #333;">ファイルを選択して「開始」を押してください</div>
@@ -199,23 +157,6 @@
       const paramMaxHz = document.getElementById('paramMaxHz');
       const paramBands = document.getElementById('paramBands');
       const paramTargetMax = document.getElementById('paramTargetMax');
-      const paramHighBoost = document.getElementById('paramHighBoost');
-      const paramLogStrength = document.getElementById('paramLogStrength');
-
-      const modeRadios = document.querySelectorAll('input[name="measureMode"]');
-      const rowHighBoost = document.getElementById('rowHighBoost');
-      const rowLogStrength = document.getElementById('rowLogStrength');
-
-      function updateModeUI() {
-        const selectedMode = document.querySelector('input[name="measureMode"]:checked').value;
-        rowHighBoost.style.display = (selectedMode === 'm2') ? 'flex' : 'none';
-        rowLogStrength.style.display = (selectedMode === 'm3') ? 'flex' : 'none';
-      }
-
-      modeRadios.forEach(radio => {
-        radio.addEventListener('change', updateModeUI);
-      });
-      updateModeUI();
 
       startBtn.addEventListener('click', async function() {
         const file = audioFileInput.files[0];
@@ -238,14 +179,11 @@
           const audioBuffer = await audioCtx.decodeAudioData(loadedArrayBuffer.slice(0));
 
           statusDiv.innerText = "3/3: 指定周波数でガチのFFT分解中。。。（？）";
-          const selectedMode = document.querySelector('input[name="measureMode"]:checked').value;
           const targetFPS = parseInt(paramFPS.value) || 30;
           const minHz = parseFloat(paramMinHz.value) || 20;
           const maxHz = parseFloat(paramMaxHz.value) || 10000;
           const bandCount = parseInt(paramBands.value) || 256;
           const targetMax = parseInt(paramTargetMax.value) || 100;
-          const highBoost = parseFloat(paramHighBoost.value) || 1.0;
-          const logStrength = parseFloat(paramLogStrength.value) || 1.718;
 
           const sampleRate = audioBuffer.sampleRate;
           const fpsSamples = sampleRate / targetFPS;
@@ -282,8 +220,6 @@
             }
 
             let bands = new Array(bandCount).fill(0);
-            let counts = new Array(bandCount).fill(0);
-
             for (let i = 0; i < fftSize / 2; i++) {
               const currentHz = (i * sampleRate) / fftSize;
               if (currentHz < minHz || currentHz > maxHz) continue;
@@ -296,28 +232,18 @@
               if (bandIdx < 0) bandIdx = 0;
               if (bandIdx > bandCount - 1) bandIdx = bandCount - 1;
 
-              if (selectedMode === 'm1') {
-                if (spectrum[i] > bands[bandIdx]) {
-                  bands[bandIdx] = spectrum[i];
-                }
-              } else {
-                bands[bandIdx] += spectrum[i];
-                counts[bandIdx]++;
+              if (spectrum[i] > bands[bandIdx]) {
+                bands[bandIdx] = spectrum[i];
               }
             }
 
-            let frameVals = [];
+            let frameMaxs = [];
             for (let b = 0; b < bandCount; b++) {
-              let val = 0;
-              if (selectedMode === 'm1') {
-                val = bands[b];
-              } else {
-                val = counts[b] > 0 ? (bands[b] / counts[b]) : 0;
-              }
-              frameVals.push(val);
-              if (val > globalMaxRaw) globalMaxRaw = val;
+              let maxVal = bands[b];
+              frameMaxs.push(maxVal);
+              if (maxVal > globalMaxRaw) globalMaxRaw = maxVal;
             }
-            rawFrames.push(frameVals);
+            rawFrames.push(frameMaxs);
           }
 
           let preCalculatedMatrix = [];
@@ -328,20 +254,12 @@
               let norm = rawVal / globalMaxRaw;
               if (norm > 1) norm = 1;
 
-              const activeLogStrength = (selectedMode === 'm3') ? logStrength : 1.718;
-              let boosted = Math.log1p(norm * activeLogStrength) / Math.log1p(activeLogStrength);
+              let boosted = Math.log1p(norm * 1.718) / Math.log1p(1.718);
               let num = Math.round(boosted * targetMax);
 
-              if (selectedMode === 'm2') {
-                const ratio = bandCount > 1 ? b / (bandCount - 1) : 0;
-                const boostFactor = 1 + ratio * (highBoost - 1);
-                num = Math.round(num * boostFactor);
-              } else {
-                if (b > bandCount / 2) {
-                  num = Math.round(num * (1 + (b - bandCount / 2) * (0.1 / bandCount)));
-                }
+              if (b > bandCount / 2) {
+                num = Math.round(num * (1 + (b - bandCount / 2) * (0.1 / bandCount)));
               }
-
               if (num < 0) num = 0;
               if (num > targetMax) num = targetMax;
               frameNums.push(num);
@@ -373,15 +291,6 @@
             output.push(lineData.join('/') + '/');
           }
 
-          let modeTag = "[対策なし]";
-          if (selectedMode === 'm1') {
-            modeTag = "[対策①]";
-          } else if (selectedMode === 'm2') {
-            modeTag = `[対策② x${highBoost}]`;
-          } else if (selectedMode === 'm3') {
-            modeTag = `[対策③ 係数${logStrength}]`;
-          }
-
           const finalResultText = output.join('\n');
           const now = new Date();
           const year = now.getFullYear();
@@ -390,7 +299,7 @@
           const hour = now.getHours().toString().padStart(2, '0');
           const minute = now.getMinutes().toString().padStart(2, '0');
           const second = now.getSeconds().toString().padStart(2, '0');
-          const uniqueFileName = `${baseFileName} from VisualizerToScratch ${modeTag} ${targetFPS}fps max${targetMax} ${finalChCount}ch ${year}-${month}-${date} ${hour}.${minute}.${second}.txt`;
+          const uniqueFileName = `${baseFileName} from VisualizerToScratch ${targetFPS}fps max${targetMax} ${finalChCount}ch ${year}-${month}-${date} ${hour}.${minute}.${second}.txt`;
 
           const blob = new Blob([finalResultText], { type: 'text/plain' });
           const link = document.createElement('a');
