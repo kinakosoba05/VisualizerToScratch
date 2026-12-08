@@ -1,112 +1,228 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <title>VisualizerToScratch</title>
-    <style>
-        body { font-family: sans-serif; padding: 20px; background: #eef2f7; color: #333; }
-        .box { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); max-width: 650px; margin: 0 auto; text-align: center; }
-        .setting-group { text-align: left; background: #f5f7fa; padding: 15px; border-radius: 8px; margin: 15px 0; border: 1px solid #ddd; }
-        .setting-item { margin: 10px 0; display: flex; justify-content: space-between; align-items: center; }
-        .setting-item input { width: 100px; padding: 5px; border: 1px solid #ccc; border-radius: 4px; text-align: right; }
-        .btn-start { width: 100%; padding: 14px; background: #2980b9; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 16px; margin-top: 10px; }
-        .btn-start:hover { background: #2471a3; }
-        .btn-start:disabled { background: #bdc3c7; cursor: not-allowed; }
-        #status { font-weight: bold; margin: 15px 0; }
-        .info { text-align: left; background: #e8f4f8; padding: 10px; border-radius: 5px; font-size: 13px; margin: 10px 0; border-left: 4px solid #2980b9; }
-    </style>
+  <meta charset="UTF-8">
+  <title>VisualizerToScratch</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      padding: 20px;
+      background: #eef2f7;
+      color: #333;
+    }
+    .box {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      max-width: 650px;
+      margin: 0 auto;
+      text-align: center;
+    }
+    .setting-group {
+      text-align: left;
+      background: #f5f7fa;
+      padding: 15px;
+      border-radius: 8px;
+      margin: 15px 0;
+      border: 1px solid #ddd;
+    }
+    .mode-options {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .mode-options label {
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: #fff;
+      padding: 6px 12px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+    .mode-options label:hover {
+      background: #eef5fc;
+      border-color: #2980b9;
+    }
+    .setting-item {
+      margin: 10px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .setting-item input {
+      width: 100px;
+      padding: 5px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      text-align: right;
+    }
+    .btn-start {
+      width: 100%;
+      padding: 14px;
+      background: #2980b9;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 16px;
+      margin-top: 10px;
+    }
+    .btn-start:hover {
+      background: #2471a3;
+    }
+    .btn-start:disabled {
+      background: #bdc3c7;
+      cursor: not-allowed;
+    }
+    #status {
+      font-weight: bold;
+      margin: 15px 0;
+    }
+    .info {
+      text-align: left;
+      background: #e8f4f8;
+      padding: 10px;
+      border-radius: 5px;
+      font-size: 13px;
+      margin: 10px 0;
+      border-left: 4px solid #2980b9;
+    }
+  </style>
 </head>
 <body>
-
-<div class="box">
+  <div class="box">
     <h2>VisualizerToScratch</h2>
     <p>パラメータを設定し、音声ファイルを選択して「開始」を押してください。</p>
-    
+
     <div class="setting-group">
-        <strong>パラメータ設定</strong>
-        <div class="setting-item">
-            <label>プロジェクトのフレームレート (FPS）:</label>
-            <input type="number" id="paramFPS" value="30" step="1" min="1" max="250">
-        </div>
-        <div class="setting-item">
-            <label>最小周波数 (Hz):</label>
-            <input type="number" id="paramMinHz" value="20" step="1" min="1">
-        </div>
-        <div class="setting-item">
-            <label>最大周波数 (Hz):</label>
-            <input type="number" id="paramMaxHz" value="10000" step="100" min="10">
-        </div>
-        <div class="setting-item">
-            <label>音の分割数 (個):</label>
-            <input type="number" id="paramBands" value="256" step="1" min="1">
-        </div>
-        <div class="setting-item">
-            <label>出力の最大値:</label>
-            <input type="number" id="paramTargetMax" value="100" step="1" min="1">
-        </div>
+      <strong>高音・微小音対策モード</strong>
+      <div class="mode-options">
+        <label><input type="radio" name="measureMode" value="none" checked> 対策なし</label>
+        <label><input type="radio" name="measureMode" value="m1"> 対策① (ピーク値)</label>
+        <label><input type="radio" name="measureMode" value="m2"> 対策② (高音ブースト)</label>
+        <label><input type="radio" name="measureMode" value="m3"> 対策③ (感度カーブ)</label>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <strong>パラメータ設定</strong>
+      <div class="setting-item">
+        <label>プロジェクトのフレームレート (FPS）:</label>
+        <input type="number" id="paramFPS" value="30" step="1" min="1" max="250">
+      </div>
+      <div class="setting-item">
+        <label>最小周波数 (Hz):</label>
+        <input type="number" id="paramMinHz" value="20" step="1" min="1">
+      </div>
+      <div class="setting-item">
+        <label>最大周波数 (Hz):</label>
+        <input type="number" id="paramMaxHz" value="10000" step="100" min="10">
+      </div>
+      <div class="setting-item">
+        <label>音の分割数 (個):</label>
+        <input type="number" id="paramBands" value="256" step="1" min="1">
+      </div>
+      <div class="setting-item">
+        <label>出力の最大値:</label>
+        <input type="number" id="paramTargetMax" value="100" step="1" min="1">
+      </div>
+      <div class="setting-item" id="rowHighBoost" style="display: none;">
+        <label>高音域のブースト倍率 (倍):</label>
+        <input type="number" id="paramHighBoost" value="3.0" step="0.1" min="0.1">
+      </div>
+      <div class="setting-item" id="rowLogStrength" style="display: none;">
+        <label>対数カーブ係数 (感度):</label>
+        <input type="number" id="paramLogStrength" value="20" step="1" min="0.1">
+      </div>
     </div>
 
     <input type="file" id="audioFile" accept="audio/*"><br>
-    
     <button id="startBtn" class="btn-start">開始</button>
-    
     <div id="status" style="color: #333;">ファイルを選択して「開始」を押してください</div>
-    
     <div class="info">
-        Geminiに作らせました。
+      Geminiに作らせました。
     </div>
-</div>
+  </div>
 
-<script>
-function computeFFT(re, im) {
-    const n = re.length;
-    let j = 0;
-    for (let i = 0; i < n - 1; i++) {
+  <script>
+    function computeFFT(re, im) {
+      const n = re.length;
+      let j = 0;
+      for (let i = 0; i < n - 1; i++) {
         if (i < j) {
-            let temp = re[i]; re[i] = re[j]; re[j] = temp;
-            temp = im[i]; im[i] = im[j]; im[j] = temp;
+          let temp = re[i];
+          re[i] = re[j];
+          re[j] = temp;
+          temp = im[i];
+          im[i] = im[j];
+          im[j] = temp;
         }
         let m = n >> 1;
-        while (m >= 1 && j >= m) { j -= m; m >>= 1; }
+        while (m >= 1 && j >= m) {
+          j -= m;
+          m >>= 1;
+        }
         j += m;
-    }
-    for (let size = 2; size <= n; size *= 2) {
+      }
+      for (let size = 2; size <= n; size *= 2) {
         let halfSize = size / 2;
         let tabStep = n / size;
         for (let i = 0; i < n; i += size) {
-            for (let k = i, t = 0; k < i + halfSize; k++, t += tabStep) {
-                let theta = -2 * Math.PI * t / n;
-                let wr = Math.cos(theta);
-                let wi = Math.sin(theta);
-                let pr = re[k + halfSize] * wr - im[k + halfSize] * wi;
-                let pi = re[k + halfSize] * wi + im[k + halfSize] * wr;
-                re[k + halfSize] = re[k] - pr;
-                im[k + halfSize] = im[k] - pi;
-                re[k] += pr;
-                im[k] += pi;
-            }
+          for (let k = i, t = 0; k < i + halfSize; k++, t += tabStep) {
+            let theta = -2 * Math.PI * t / n;
+            let wr = Math.cos(theta);
+            let wi = Math.sin(theta);
+            let pr = re[k + halfSize] * wr - im[k + halfSize] * wi;
+            let pi = re[k + halfSize] * wi + im[k + halfSize] * wr;
+            re[k + halfSize] = re[k] - pr;
+            im[k + halfSize] = im[k] - pi;
+            re[k] += pr;
+            im[k] += pi;
+          }
         }
+      }
     }
-}
 
-window.onload = function() {
-    const audioFileInput = document.getElementById('audioFile');
-    const startBtn = document.getElementById('startBtn');
-    const statusDiv = document.getElementById('status');
-    
-    const paramFPS = document.getElementById('paramFPS');
-    const paramMinHz = document.getElementById('paramMinHz');
-    const paramMaxHz = document.getElementById('paramMaxHz');
-    const paramBands = document.getElementById('paramBands');
-    const paramTargetMax = document.getElementById('paramTargetMax');
+    window.onload = function() {
+      const audioFileInput = document.getElementById('audioFile');
+      const startBtn = document.getElementById('startBtn');
+      const statusDiv = document.getElementById('status');
+      const paramFPS = document.getElementById('paramFPS');
+      const paramMinHz = document.getElementById('paramMinHz');
+      const paramMaxHz = document.getElementById('paramMaxHz');
+      const paramBands = document.getElementById('paramBands');
+      const paramTargetMax = document.getElementById('paramTargetMax');
+      const paramHighBoost = document.getElementById('paramHighBoost');
+      const paramLogStrength = document.getElementById('paramLogStrength');
 
-    startBtn.addEventListener('click', async function() {
+      const modeRadios = document.querySelectorAll('input[name="measureMode"]');
+      const rowHighBoost = document.getElementById('rowHighBoost');
+      const rowLogStrength = document.getElementById('rowLogStrength');
+
+      function updateModeUI() {
+        const selectedMode = document.querySelector('input[name="measureMode"]:checked').value;
+        rowHighBoost.style.display = (selectedMode === 'm2') ? 'flex' : 'none';
+        rowLogStrength.style.display = (selectedMode === 'm3') ? 'flex' : 'none';
+      }
+
+      modeRadios.forEach(radio => {
+        radio.addEventListener('change', updateModeUI);
+      });
+      updateModeUI();
+
+      startBtn.addEventListener('click', async function() {
         const file = audioFileInput.files[0];
-        
         if (!file) {
-            statusDiv.style.color = "#c0392b";
-            statusDiv.innerText = "「ファイルを選択」から音楽ファイルを選んでください！！！！！！！！！！";
-            return;
+          statusDiv.style.color = "#c0392b";
+          statusDiv.innerText = "「ファイルを選択」から音楽ファイルを選んでください！！！！！！！！！！";
+          return;
         }
 
         startBtn.disabled = true;
@@ -114,167 +230,187 @@ window.onload = function() {
         statusDiv.innerText = "1/3: ファイルデータを読み込み中。。。";
 
         try {
-            const loadedArrayBuffer = await file.arrayBuffer();
-            const baseFileName = file.name.includes('.') ? file.name.split('.').slice(0, -1).join('.') : file.name;
+          const loadedArrayBuffer = await file.arrayBuffer();
+          const baseFileName = file.name.includes('.') ? file.name.split('.').slice(0, -1).join('.') : file.name;
 
-            statusDiv.innerText = "2/3: 曲全体の波形をスキャン中。。。（？）";
+          statusDiv.innerText = "2/3: 曲全体の波形をスキャン中。。。（？）";
+          const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const audioBuffer = await audioCtx.decodeAudioData(loadedArrayBuffer.slice(0));
 
-            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            const audioBuffer = await audioCtx.decodeAudioData(loadedArrayBuffer.slice(0)); 
-            
-            statusDiv.innerText = "3/3: 指定周波数でガチのFFT分解中。。。（？）";
+          statusDiv.innerText = "3/3: 指定周波数でガチのFFT分解中。。。（？）";
+          const selectedMode = document.querySelector('input[name="measureMode"]:checked').value;
+          const targetFPS = parseInt(paramFPS.value) || 30;
+          const minHz = parseFloat(paramMinHz.value) || 20;
+          const maxHz = parseFloat(paramMaxHz.value) || 10000;
+          const bandCount = parseInt(paramBands.value) || 256;
+          const targetMax = parseInt(paramTargetMax.value) || 100;
+          const highBoost = parseFloat(paramHighBoost.value) || 1.0;
+          const logStrength = parseFloat(paramLogStrength.value) || 1.718;
 
-            const targetFPS = parseInt(paramFPS.value) || 30;
-            const minHz = parseFloat(paramMinHz.value) || 20;
-            const maxHz = parseFloat(paramMaxHz.value) || 10000;
-            const bandCount = parseInt(paramBands.value) || 256;
-            const targetMax = parseInt(paramTargetMax.value) || 100;
+          const sampleRate = audioBuffer.sampleRate;
+          const fpsSamples = sampleRate / targetFPS;
+          // 【終端処理統一】Volume側とカッチリ条件を合わせる
+          const totalFrames = Math.floor(audioBuffer.length / fpsSamples);
+          const channelData = audioBuffer.getChannelData(0);
+          const fftSize = 2048;
 
-            const sampleRate = audioBuffer.sampleRate;
-            const fpsSamples = sampleRate / targetFPS;
-            
-            // 【終端処理統一】Volume側とカッチリ条件を合わせる
-            const totalFrames = Math.floor(audioBuffer.length / fpsSamples);
-            
-            const channelData = audioBuffer.getChannelData(0);
-            const fftSize = 2048; 
+          let rawFrames = [];
+          let globalMaxRaw = 0.0001;
 
-            let rawFrames = [];
-            let globalMaxRaw = 0.0001;
+          for (let f = 0; f < totalFrames; f++) {
+            const startSample = Math.floor(f * fpsSamples);
+            // 曲の本当に最後の最後で2048サンプル取れなくても、はみ出さないように安全ガード
+            if (startSample >= channelData.length) break;
 
-            for (let f = 0; f < totalFrames; f++) {
-                const startSample = Math.floor(f * fpsSamples);
-                
-                // 曲の本当に最後の最後で2048サンプル取れなくても、はみ出さないように安全ガード
-                if (startSample >= channelData.length) break;
-                
-                let re = new Float32Array(fftSize);
-                let im = new Float32Array(fftSize);
-                for (let i = 0; i < fftSize; i++) {
-                    const idx = startSample + i;
-                    // 曲の終端を超えたらゼロ埋め（これで行数を欠損させない）
-                    const val = idx < channelData.length ? channelData[idx] : 0;
-                    const windowVal = 0.54 - 0.46 * Math.cos((2 * Math.PI * i) / (fftSize - 1));
-                    re[i] = val * windowVal;
-                    im[i] = 0.0;
-                }
+            let re = new Float32Array(fftSize);
+            let im = new Float32Array(fftSize);
 
-                computeFFT(re, im);
-
-                let spectrum = new Float32Array(fftSize / 2);
-                for (let i = 0; i < fftSize / 2; i++) {
-                    spectrum[i] = Math.sqrt(re[i] * re[i] + im[i] * im[i]);
-                }
-
-                let bands = new Array(bandCount).fill(0);
-                let counts = new Array(bandCount).fill(0);
-                
-                for (let i = 0; i < fftSize / 2; i++) {
-                    const currentHz = (i * sampleRate) / fftSize;
-                    if (currentHz < minHz || currentHz > maxHz) continue;
-                    
-                    const logMin = Math.log2(minHz);
-                    const logMax = Math.log2(maxHz);
-                    const logCurrent = Math.log2(currentHz);
-                    
-                    let bandIdx = Math.floor(((logCurrent - logMin) / (logMax - logMin)) * bandCount);
-                    if (bandIdx < 0) bandIdx = 0;
-                    if (bandIdx > bandCount - 1) bandIdx = bandCount - 1;
-                    
-                    bands[bandIdx] += spectrum[i];
-                    counts[bandIdx]++;
-                }
-                
-                let frameAvgs = [];
-                for(let b = 0; b < bandCount; b++) {
-                    let avg = counts[b] > 0 ? (bands[b] / counts[b]) : 0;
-                    frameAvgs.push(avg);
-                    if (avg > globalMaxRaw) globalMaxRaw = avg;
-                }
-                rawFrames.push(frameAvgs);
+            for (let i = 0; i < fftSize; i++) {
+              const idx = startSample + i;
+              // 曲の終端を超えたらゼロ埋め（これで行数を欠損させない）
+              const val = idx < channelData.length ? channelData[idx] : 0;
+              const windowVal = 0.54 - 0.46 * Math.cos((2 * Math.PI * i) / (fftSize - 1));
+              re[i] = val * windowVal;
+              im[i] = 0.0;
             }
 
-            let preCalculatedMatrix = [];
-            for (let f = 0; f < rawFrames.length; f++) {
-                let frameNums = [];
-                for (let b = 0; b < bandCount; b++) {
-                    let rawVal = rawFrames[f][b];
-                    let norm = rawVal / globalMaxRaw;
-                    if (norm > 1) norm = 1;
+            computeFFT(re, im);
 
-                    let boosted = Math.log1p(norm * 1.718) / Math.log1p(1.718); 
-                    let num = Math.round(boosted * targetMax);
-                    
-                    if (b > bandCount / 2) {
-                        num = Math.round(num * (1 + (b - bandCount / 2) * (0.1 / bandCount)));
-                    }
-                    
-                    if (num < 0) num = 0;
-                    if (num > targetMax) num = targetMax;
-                    
-                    frameNums.push(num);
-                }
-                preCalculatedMatrix.push(frameNums);
+            let spectrum = new Float32Array(fftSize / 2);
+            for (let i = 0; i < fftSize / 2; i++) {
+              spectrum[i] = Math.sqrt(re[i] * re[i] + im[i] * im[i]);
             }
 
-            let activeBandIndices = []; 
+            let bands = new Array(bandCount).fill(0);
+            let counts = new Array(bandCount).fill(0);
+
+            for (let i = 0; i < fftSize / 2; i++) {
+              const currentHz = (i * sampleRate) / fftSize;
+              if (currentHz < minHz || currentHz > maxHz) continue;
+
+              const logMin = Math.log2(minHz);
+              const logMax = Math.log2(maxHz);
+              const logCurrent = Math.log2(currentHz);
+              let bandIdx = Math.floor(((logCurrent - logMin) / (logMax - logMin)) * bandCount);
+
+              if (bandIdx < 0) bandIdx = 0;
+              if (bandIdx > bandCount - 1) bandIdx = bandCount - 1;
+
+              if (selectedMode === 'm1') {
+                if (spectrum[i] > bands[bandIdx]) {
+                  bands[bandIdx] = spectrum[i];
+                }
+              } else {
+                bands[bandIdx] += spectrum[i];
+                counts[bandIdx]++;
+              }
+            }
+
+            let frameVals = [];
             for (let b = 0; b < bandCount; b++) {
-                let isAlwaysZero = true;
-                for (let f = 0; f < preCalculatedMatrix.length; f++) {
-                    if (preCalculatedMatrix[f][b] > 0) {
-                        isAlwaysZero = false; 
-                        break;
-                    }
-                }
-                if (!isAlwaysZero) activeBandIndices.push(b);
+              let val = 0;
+              if (selectedMode === 'm1') {
+                val = bands[b];
+              } else {
+                val = counts[b] > 0 ? (bands[b] / counts[b]) : 0;
+              }
+              frameVals.push(val);
+              if (val > globalMaxRaw) globalMaxRaw = val;
             }
+            rawFrames.push(frameVals);
+          }
 
-            if (activeBandIndices.length === 0) activeBandIndices.push(0);
+          let preCalculatedMatrix = [];
+          for (let f = 0; f < rawFrames.length; f++) {
+            let frameNums = [];
+            for (let b = 0; b < bandCount; b++) {
+              let rawVal = rawFrames[f][b];
+              let norm = rawVal / globalMaxRaw;
+              if (norm > 1) norm = 1;
 
-            const finalChCount = activeBandIndices.length; 
+              const activeLogStrength = (selectedMode === 'm3') ? logStrength : 1.718;
+              let boosted = Math.log1p(norm * activeLogStrength) / Math.log1p(activeLogStrength);
+              let num = Math.round(boosted * targetMax);
 
-            let output = [];
+              if (selectedMode === 'm2') {
+                const ratio = bandCount > 1 ? b / (bandCount - 1) : 0;
+                const boostFactor = 1 + ratio * (highBoost - 1);
+                num = Math.round(num * boostFactor);
+              } else {
+                if (b > bandCount / 2) {
+                  num = Math.round(num * (1 + (b - bandCount / 2) * (0.1 / bandCount)));
+                }
+              }
+
+              if (num < 0) num = 0;
+              if (num > targetMax) num = targetMax;
+              frameNums.push(num);
+            }
+            preCalculatedMatrix.push(frameNums);
+          }
+
+          let activeBandIndices = [];
+          for (let b = 0; b < bandCount; b++) {
+            let isAlwaysZero = true;
             for (let f = 0; f < preCalculatedMatrix.length; f++) {
-                let lineData = [];
-                for (let i = 0; i < activeBandIndices.length; i++) {
-                    let realBandIdx = activeBandIndices[i];
-                    lineData.push(preCalculatedMatrix[f][realBandIdx]);
-                }
-                output.push(lineData.join('/') + '/');
+              if (preCalculatedMatrix[f][b] > 0) {
+                isAlwaysZero = false;
+                break;
+              }
             }
+            if (!isAlwaysZero) activeBandIndices.push(b);
+          }
+          if (activeBandIndices.length === 0) activeBandIndices.push(0);
 
-            const finalResultText = output.join('\n');
+          const finalChCount = activeBandIndices.length;
+          let output = [];
+          for (let f = 0; f < preCalculatedMatrix.length; f++) {
+            let lineData = [];
+            for (let i = 0; i < activeBandIndices.length; i++) {
+              let realBandIdx = activeBandIndices[i];
+              lineData.push(preCalculatedMatrix[f][realBandIdx]);
+            }
+            output.push(lineData.join('/') + '/');
+          }
 
-            const now = new Date();
-            const year = now.getFullYear();
-            const month = (now.getMonth() + 1).toString().padStart(2, '0');
-            const date = now.getDate().toString().padStart(2, '0');
-            const hour = now.getHours().toString().padStart(2, '0');
-            const minute = now.getMinutes().toString().padStart(2, '0');
-            const second = now.getSeconds().toString().padStart(2, '0');
-            
-            const uniqueFileName = `${baseFileName} from VisualizerToScratch ${targetFPS}fps max${targetMax} ${finalChCount}ch ${year}-${month}-${date} ${hour}.${minute}.${second}.txt`;
+          let modeTag = "[対策なし]";
+          if (selectedMode === 'm1') {
+            modeTag = "[対策①]";
+          } else if (selectedMode === 'm2') {
+            modeTag = `[対策② x${highBoost}]`;
+          } else if (selectedMode === 'm3') {
+            modeTag = `[対策③ 係数${logStrength}]`;
+          }
 
-            const blob = new Blob([finalResultText], { type: 'text/plain' });
-            const link = document.createElement('a');
-            link.href = URL.createObjectURL(blob);
-            link.download = uniqueFileName;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            
-            statusDiv.style.color = "#27ae60";
-            statusDiv.innerText = `変換完了、リストにエクスポートしてね。[ ${finalChCount} ch ] 合計 ${output.length} 行で保存しました。`;
+          const finalResultText = output.join('\n');
+          const now = new Date();
+          const year = now.getFullYear();
+          const month = (now.getMonth() + 1).toString().padStart(2, '0');
+          const date = now.getDate().toString().padStart(2, '0');
+          const hour = now.getHours().toString().padStart(2, '0');
+          const minute = now.getMinutes().toString().padStart(2, '0');
+          const second = now.getSeconds().toString().padStart(2, '0');
+          const uniqueFileName = `${baseFileName} from VisualizerToScratch ${modeTag} ${targetFPS}fps max${targetMax} ${finalChCount}ch ${year}-${month}-${date} ${hour}.${minute}.${second}.txt`;
+
+          const blob = new Blob([finalResultText], { type: 'text/plain' });
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(blob);
+          link.download = uniqueFileName;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+
+          statusDiv.style.color = "#27ae60";
+          statusDiv.innerText = `変換完了、リストにエクスポートしてね。[ ${finalChCount} ch ] 合計 ${output.length} 行で保存しました。`;
         } catch (err) {
-            console.error(err);
-            statusDiv.style.color = "#c0392b";
-            statusDiv.innerText = "音声データの解析に失敗しました。。。";
+          console.error(err);
+          statusDiv.style.color = "#c0392b";
+          statusDiv.innerText = "音声データの解析に失敗しました。。。";
         } finally {
-            startBtn.disabled = false;
+          startBtn.disabled = false;
         }
-    });
-};
-</script>
-
+      });
+    };
+  </script>
 </body>
 </html>
