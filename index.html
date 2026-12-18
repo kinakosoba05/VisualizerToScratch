@@ -2,13 +2,16 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<title>VisualizerToScratch 対策①＋対策②（サイン波ZIP一括生成付き）</title>
+<title>VisualizerToScratch（原曲再現モード＋サイン波ZIP一括生成付き）</title>
 <style>
   body { font-family: sans-serif; padding: 20px; background: #eef2f7; color: #333; }
   .box { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); max-width: 650px; margin: 0 auto; text-align: center; }
   .setting-group { text-align: left; background: #f5f7fa; padding: 15px; border-radius: 8px; margin: 15px 0; border: 1px solid #ddd; }
   .setting-item { margin: 10px 0; display: flex; justify-content: space-between; align-items: center; }
-  .setting-item input { width: 100px; padding: 5px; border: 1px solid #ccc; border-radius: 4px; text-align: right; }
+  .setting-item input, .setting-item select { padding: 6px; border: 1px solid #ccc; border-radius: 4px; }
+  .setting-item input { width: 100px; text-align: right; }
+  .setting-item select { width: 250px; font-weight: bold; color: #2c3e50; background: white; }
+  .mode-desc { font-size: 12px; color: #555; background: #eef2f7; padding: 8px 10px; border-radius: 4px; margin-top: 6px; line-height: 1.4; }
   .btn-start { width: 100%; padding: 14px; background: #2980b9; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 16px; margin-top: 10px; }
   .btn-start:hover { background: #2471a3; }
   .btn-start:disabled { background: #bdc3c7; cursor: not-allowed; }
@@ -37,6 +40,16 @@
   <div class="setting-group">
     <strong>パラメータ設定</strong>
     <div class="setting-item">
+      <label>出力モード:</label>
+      <select id="paramMode">
+        <option value="audio" selected>原曲の再現用（リニア・加工なし）</option>
+        <option value="visual">ビジュアライザー用（対数圧縮）</option>
+      </select>
+    </div>
+    <div id="modeDesc" class="mode-desc">
+      音の強弱（ダイナミクス）をそのまま出力します。サイン波を合成して曲を再生するときに最も原曲に近いバランスになります。
+    </div>
+    <div class="setting-item">
       <label>プロジェクトのフレームレート (FPS）:</label>
       <input type="number" id="paramFPS" value="30" step="1" min="1" max="250">
     </div>
@@ -58,7 +71,7 @@
     </div>
     <div class="setting-item">
       <label>高音域のブースト倍率 (倍):</label>
-      <input type="number" id="paramHighBoost" value="3.0" step="0.1" min="0.1">
+      <input type="number" id="paramHighBoost" value="1.0" step="0.1" min="0.1">
     </div>
   </div>
   <input type="file" id="audioFile" accept="audio/*"><br>
@@ -126,10 +139,9 @@ function computeFFT(re, im) {
 
 // サイン波のWAVバイナリ(Uint8Array)を生成する関数（ループ再生しやすいゼロクロス調整付き）
 function createSineWavBytes(freq, durationSec = 1.0, sampleRate = 22050) {
-  // 整数周期になるようにサンプル数を微調整してループ時のプチノイズを防止
   const cycles = Math.max(1, Math.round(freq * durationSec));
   const numSamples = Math.round((cycles / freq) * sampleRate);
-  const dataSize = numSamples * 2; // 16-bit mono
+  const dataSize = numSamples * 2;
   const buffer = new ArrayBuffer(44 + dataSize);
   const view = new DataView(buffer);
 
@@ -144,8 +156,8 @@ function createSineWavBytes(freq, durationSec = 1.0, sampleRate = 22050) {
   writeString(8, 'WAVE');
   writeString(12, 'fmt ');
   view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true); // PCM
-  view.setUint16(22, 1, true); // Mono
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
   view.setUint32(24, sampleRate, true);
   view.setUint32(28, sampleRate * 2, true);
   view.setUint16(32, 2, true);
@@ -156,7 +168,6 @@ function createSineWavBytes(freq, durationSec = 1.0, sampleRate = 22050) {
   for (let i = 0; i < numSamples; i++) {
     const t = i / sampleRate;
     const sample = Math.sin(2 * Math.PI * freq * t);
-    // 音割れ防止のため振幅を0.8に調整
     const intSample = Math.max(-32768, Math.min(32767, Math.round(sample * 32767 * 0.8)));
     view.setInt16(44 + i * 2, intSample, true);
   }
@@ -164,7 +175,6 @@ function createSineWavBytes(freq, durationSec = 1.0, sampleRate = 22050) {
   return new Uint8Array(buffer);
 }
 
-// CRC32計算（ZIP生成用）
 const crcTable = (() => {
   const table = new Uint32Array(256);
   for (let i = 0; i < 256; i++) {
@@ -185,7 +195,6 @@ function crc32(bytes) {
   return (crc ^ 0xFFFFFFFF) >>> 0;
 }
 
-// 無圧縮ZIP(STORE)バイナリを生成する関数
 function buildZipBlob(files) {
   const encoder = new TextEncoder();
   const localHeaders = [];
@@ -197,13 +206,12 @@ function buildZipBlob(files) {
     const data = file.data;
     const crc = crc32(data);
 
-    // Local File Header (30 bytes + name)
     const lh = new ArrayBuffer(30 + nameBytes.length);
     const lv = new DataView(lh);
     lv.setUint32(0, 0x04034b50, true);
     lv.setUint16(4, 20, true);
-    lv.setUint16(6, 0x0800, true); // UTF-8
-    lv.setUint16(8, 0, true); // STORE (無圧縮)
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
     lv.setUint16(10, 0, true);
     lv.setUint16(12, 0, true);
     lv.setUint32(14, crc, true);
@@ -215,7 +223,6 @@ function buildZipBlob(files) {
 
     localHeaders.push(new Uint8Array(lh), data);
 
-    // Central Directory Header (46 bytes + name)
     const ch = new ArrayBuffer(46 + nameBytes.length);
     const cv = new DataView(ch);
     cv.setUint32(0, 0x02014b50, true);
@@ -260,6 +267,8 @@ window.onload = function() {
   const audioFileInput = document.getElementById('audioFile');
   const startBtn = document.getElementById('startBtn');
   const statusDiv = document.getElementById('status');
+  const paramMode = document.getElementById('paramMode');
+  const modeDesc = document.getElementById('modeDesc');
   const paramFPS = document.getElementById('paramFPS');
   const paramMinHz = document.getElementById('paramMinHz');
   const paramMaxHz = document.getElementById('paramMaxHz');
@@ -273,7 +282,18 @@ window.onload = function() {
   const downloadZipBtn = document.getElementById('downloadZipBtn');
 
   let copyTextBuffer = "";
-  let generatedChannels = []; // { ch: 1, centerHz: 440.0 }
+  let generatedChannels = [];
+
+  // モード切り替え時の説明文と推奨値の自動反映
+  paramMode.addEventListener('change', function() {
+    if (paramMode.value === 'audio') {
+      modeDesc.innerText = "音の強弱（ダイナミクス）をそのまま出力します。サイン波を合成して曲を再生するときに最も原曲に近いバランスになります。";
+      paramHighBoost.value = "1.0";
+    } else {
+      modeDesc.innerText = "小さい音を持ち上げてグラフを見やすく加工します。見た目重視のビジュアライザー向けです。";
+      paramHighBoost.value = "3.0";
+    }
+  });
 
   copyFreqBtn.addEventListener('click', function() {
     if (!copyTextBuffer) return;
@@ -336,6 +356,7 @@ window.onload = function() {
       const audioBuffer = await audioCtx.decodeAudioData(loadedArrayBuffer.slice(0));
 
       statusDiv.innerText = "3/3: 指定周波数でガチのFFT分解中。。。（？）";
+      const mode = paramMode.value;
       const targetFPS = parseInt(paramFPS.value) || 30;
       const minHz = parseFloat(paramMinHz.value) || 20;
       const maxHz = parseFloat(paramMaxHz.value) || 10000;
@@ -405,8 +426,13 @@ window.onload = function() {
           let rawVal = rawFrames[f][b];
           let norm = rawVal / globalMaxRaw;
           if (norm > 1) norm = 1;
-          let boosted = Math.log1p(norm * 1.718) / Math.log1p(1.718);
-          let num = Math.round(boosted * targetMax);
+
+          // モードに応じたスケーリング処理
+          let scaled = (mode === 'audio')
+            ? norm
+            : (Math.log1p(norm * 1.718) / Math.log1p(1.718));
+
+          let num = Math.round(scaled * targetMax);
           const ratio = bandCount > 1 ? b / (bandCount - 1) : 0;
           const boostFactor = 1 + ratio * (highBoost - 1);
           num = Math.round(num * boostFactor);
@@ -478,7 +504,8 @@ window.onload = function() {
       const hour = now.getHours().toString().padStart(2, '0');
       const minute = now.getMinutes().toString().padStart(2, '0');
       const second = now.getSeconds().toString().padStart(2, '0');
-      const uniqueFileName = `${baseFileName} from VisualizerToScratch ${targetFPS}fps max${targetMax} ${finalChCount}ch ${year}-${month}-${date} ${hour}.${minute}.${second}.txt`;
+      const modeLabel = mode === 'audio' ? '[再現用]' : '[視覚用]';
+      const uniqueFileName = `${baseFileName} ${modeLabel} from VisualizerToScratch ${targetFPS}fps max${targetMax} ${finalChCount}ch ${year}-${month}-${date} ${hour}.${minute}.${second}.txt`;
 
       const blob = new Blob([finalResultText], { type: 'text/plain' });
       const link = document.createElement('a');
