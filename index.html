@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<title>VisualizerToScratch 対策①＋対策②（周波数一覧表示付き）</title>
+<title>VisualizerToScratch 対策①＋対策②（サイン波ZIP一括生成付き）</title>
 <style>
   body { font-family: sans-serif; padding: 20px; background: #eef2f7; color: #333; }
   .box { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); max-width: 650px; margin: 0 auto; text-align: center; }
@@ -15,11 +15,14 @@
   #status { font-weight: bold; margin: 15px 0; }
   .info { text-align: left; background: #e8f4f8; padding: 10px; border-radius: 5px; font-size: 13px; margin: 10px 0; border-left: 4px solid #2980b9; }
   
-  /* 周波数一覧表示用のスタイル */
+  /* 周波数一覧＆WAV一括生成エリア */
   #freqContainer { display: none; text-align: left; margin-top: 20px; background: #f9fbfd; padding: 15px; border-radius: 8px; border: 1px solid #d0d7de; }
-  .freq-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .freq-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; }
   .btn-copy { padding: 6px 12px; background: #27ae60; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: bold; }
   .btn-copy:hover { background: #219150; }
+  .btn-zip { width: 100%; padding: 12px; background: #8e44ad; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 14px; margin-bottom: 12px; }
+  .btn-zip:hover { background: #732d91; }
+  .btn-zip:disabled { background: #bdc3c7; cursor: not-allowed; }
   .table-wrapper { max-height: 300px; overflow-y: auto; border: 1px solid #ddd; background: white; border-radius: 4px; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th, td { padding: 8px 10px; border-bottom: 1px solid #eee; text-align: right; }
@@ -62,8 +65,9 @@
   <button id="startBtn" class="btn-start">開始</button>
   <div id="status" style="color: #333;">ファイルを選択して「開始」を押してください</div>
 
-  <!-- 周波数一覧の表示エリア -->
+  <!-- 周波数一覧＆一括ダウンロードの表示エリア -->
   <div id="freqContainer">
+    <button id="downloadZipBtn" class="btn-zip">全チャンネルのサイン波WAVをZIPで一括ダウンロード</button>
     <div class="freq-header">
       <strong>出力チャンネルごとの周波数一覧</strong>
       <button id="copyFreqBtn" class="btn-copy">一覧をコピー</button>
@@ -120,6 +124,138 @@ function computeFFT(re, im) {
   }
 }
 
+// サイン波のWAVバイナリ(Uint8Array)を生成する関数（ループ再生しやすいゼロクロス調整付き）
+function createSineWavBytes(freq, durationSec = 1.0, sampleRate = 22050) {
+  // 整数周期になるようにサンプル数を微調整してループ時のプチノイズを防止
+  const cycles = Math.max(1, Math.round(freq * durationSec));
+  const numSamples = Math.round((cycles / freq) * sampleRate);
+  const dataSize = numSamples * 2; // 16-bit mono
+  const buffer = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buffer);
+
+  function writeString(offset, str) {
+    for (let i = 0; i < str.length; i++) {
+      view.setUint8(offset + i, str.charCodeAt(i));
+    }
+  }
+
+  writeString(0, 'RIFF');
+  view.setUint32(4, 36 + dataSize, true);
+  writeString(8, 'WAVE');
+  writeString(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // Mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeString(36, 'data');
+  view.setUint32(40, dataSize, true);
+
+  for (let i = 0; i < numSamples; i++) {
+    const t = i / sampleRate;
+    const sample = Math.sin(2 * Math.PI * freq * t);
+    // 音割れ防止のため振幅を0.8に調整
+    const intSample = Math.max(-32768, Math.min(32767, Math.round(sample * 32767 * 0.8)));
+    view.setInt16(44 + i * 2, intSample, true);
+  }
+
+  return new Uint8Array(buffer);
+}
+
+// CRC32計算（ZIP生成用）
+const crcTable = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) {
+      c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    }
+    table[i] = c;
+  }
+  return table;
+})();
+
+function crc32(bytes) {
+  let crc = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) {
+    crc = crcTable[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+
+// 無圧縮ZIP(STORE)バイナリを生成する関数
+function buildZipBlob(files) {
+  const encoder = new TextEncoder();
+  const localHeaders = [];
+  const centralHeaders = [];
+  let offset = 0;
+
+  for (const file of files) {
+    const nameBytes = encoder.encode(file.name);
+    const data = file.data;
+    const crc = crc32(data);
+
+    // Local File Header (30 bytes + name)
+    const lh = new ArrayBuffer(30 + nameBytes.length);
+    const lv = new DataView(lh);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true); // UTF-8
+    lv.setUint16(8, 0, true); // STORE (無圧縮)
+    lv.setUint16(10, 0, true);
+    lv.setUint16(12, 0, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, data.length, true);
+    lv.setUint32(22, data.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    new Uint8Array(lh, 30).set(nameBytes);
+
+    localHeaders.push(new Uint8Array(lh), data);
+
+    // Central Directory Header (46 bytes + name)
+    const ch = new ArrayBuffer(46 + nameBytes.length);
+    const cv = new DataView(ch);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, 0, true);
+    cv.setUint16(14, 0, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    new Uint8Array(ch, 46).set(nameBytes);
+
+    centralHeaders.push(new Uint8Array(ch));
+    offset += lh.byteLength + data.length;
+  }
+
+  const centralSize = centralHeaders.reduce((acc, b) => acc + b.length, 0);
+  const eocd = new ArrayBuffer(22);
+  const ev = new DataView(eocd);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+
+  return new Blob([...localHeaders, ...centralHeaders, new Uint8Array(eocd)], { type: 'application/zip' });
+}
+
 window.onload = function() {
   const audioFileInput = document.getElementById('audioFile');
   const startBtn = document.getElementById('startBtn');
@@ -134,7 +270,10 @@ window.onload = function() {
   const freqContainer = document.getElementById('freqContainer');
   const freqTableBody = document.getElementById('freqTableBody');
   const copyFreqBtn = document.getElementById('copyFreqBtn');
+  const downloadZipBtn = document.getElementById('downloadZipBtn');
+
   let copyTextBuffer = "";
+  let generatedChannels = []; // { ch: 1, centerHz: 440.0 }
 
   copyFreqBtn.addEventListener('click', function() {
     if (!copyTextBuffer) return;
@@ -143,6 +282,36 @@ window.onload = function() {
       copyFreqBtn.innerText = "コピーしました！";
       setTimeout(() => { copyFreqBtn.innerText = originalText; }, 1500);
     });
+  });
+
+  downloadZipBtn.addEventListener('click', function() {
+    if (generatedChannels.length === 0) return;
+    downloadZipBtn.disabled = true;
+    const originalText = downloadZipBtn.innerText;
+    downloadZipBtn.innerText = "WAVとZIPを生成中...";
+
+    setTimeout(() => {
+      try {
+        const padLen = String(generatedChannels.length).length;
+        const zipFiles = generatedChannels.map(item => {
+          const chStr = String(item.ch).padStart(padLen, '0');
+          const fileName = `${chStr}ch_${item.centerHz.toFixed(1)}Hz.wav`;
+          const wavBytes = createSineWavBytes(item.centerHz, 1.0, 22050);
+          return { name: fileName, data: wavBytes };
+        });
+
+        const zipBlob = buildZipBlob(zipFiles);
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(zipBlob);
+        link.download = `sine_waves_${generatedChannels.length}ch.zip`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      } finally {
+        downloadZipBtn.innerText = originalText;
+        downloadZipBtn.disabled = false;
+      }
+    }, 30);
   });
 
   startBtn.addEventListener('click', async function() {
@@ -263,15 +432,18 @@ window.onload = function() {
 
       const finalChCount = activeBandIndices.length;
 
-      // ▼▼▼ ここから周波数一覧の計算と描画処理 ▼▼▼
+      // 周波数一覧の計算と描画処理
       freqTableBody.innerHTML = "";
+      generatedChannels = [];
       let copyLines = ["出力ch\t元の分割番号\t下限Hz\t上限Hz\t中心Hz"];
 
       for (let i = 0; i < activeBandIndices.length; i++) {
         const b = activeBandIndices[i];
         const startHz = Math.pow(2, logMin + (b / bandCount) * (logMax - logMin));
         const endHz = Math.pow(2, logMin + ((b + 1) / bandCount) * (logMax - logMin));
-        const centerHz = Math.sqrt(startHz * endHz); // 対数スケールにおける幾何平均（中心周波数）
+        const centerHz = Math.sqrt(startHz * endHz);
+
+        generatedChannels.push({ ch: i + 1, centerHz: centerHz });
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
@@ -285,8 +457,8 @@ window.onload = function() {
         copyLines.push(`${i + 1}ch\t${b + 1}\t${startHz.toFixed(1)}\t${endHz.toFixed(1)}\t${centerHz.toFixed(1)}`);
       }
       copyTextBuffer = copyLines.join('\n');
+      downloadZipBtn.innerText = `全チャンネル（${finalChCount}個）のサイン波WAVをZIPで一括ダウンロード`;
       freqContainer.style.display = "block";
-      // ▲▲▲ ここまで ▲▲▲
 
       let output = [];
       for (let f = 0; f < preCalculatedMatrix.length; f++) {
